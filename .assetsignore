@@ -3,6 +3,7 @@
 .github
 node_modules
 tests
+docs
 package.json
 package-lock.json
 netlify.toml

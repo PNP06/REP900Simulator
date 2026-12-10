@@ -9,8 +9,8 @@
 /* Retours, thème, fenêtre « Pourquoi l'AAR ? », carte « En cours », tendances. */
 'use strict';
 /* ================= Retours ================= */
-/* Envoi par Netlify Forms (formulaire « retour », notification par courriel réglée dans Netlify) ; retours publiés lus dans retours.json. */
-const FB={endpoint:'/',data:'retours.json',list:null,loading:false,filter:'all',
+/* Préparation locale du retour et lecture des retours publiés dans retours.json. */
+const FB={data:'retours.json',list:null,loading:false,filter:'all',
   lv:[['critique','Critique','Résultat faux, ou qui enseignerait une mauvaise pratique','crit'],['incohérence','Incohérence','Comportement physique ou de conduite douteux','warn'],['manquant','Manquant','Notion, système ou situation absente','bore'],['amélioration','Amélioration','Ergonomie, pédagogie, clarté','ok'],['détail','Détail','Coquille, affichage','mute']],
   parts:['Visite de la centrale','Tutoriel','Leçons guidées','Exercices','Aléas','Modèle physique','Interface','Aide, lexique','Autre']};
 function fbContext(){
@@ -33,28 +33,32 @@ function fbTab(t){
   if(t==='new'){ $('#fbCtx').value=fbContext(); if(A.scn&&!$('#fbPart').dataset.touched){ const k=A.scn.kind; $('#fbPart').value={tuto:'Tutoriel',lecon:'Leçons guidées',exo:'Exercices',alea:'Aléas'}[k]||'Interface'; } }
   else fbLoad();
 }
-async function fbSubmit(e){
+function fbSubmit(e){
   e.preventDefault();
   const lv=($('input[name="fblv"]:checked')||{}).value, ti=$('#fbTitle').value.trim(), de=$('#fbDesc').value.trim();
-  const err=[]; if(!lv) err.push('le niveau d\'importance'); if(!ti) err.push('un titre'); if(!de) err.push('la description');
-  if(err.length){ $('#fbErr').textContent='Il manque '+err.join(', ')+'.'; return; }
+  const niveau=FB.lv.find(x=>x[0]===lv), box=$('#fbReady');
+  const err=[]; if(!niveau) err.push('le niveau d\'importance'); if(!ti) err.push('un titre'); if(!de) err.push('la description');
+  if(err.length){ box.hidden=true; $('#fbErr').textContent='Il manque '+err.join(', ')+'.'; return; }
   $('#fbErr').textContent='';
-  const L=FB.lv.find(x=>x[0]===lv);
-  const d={'form-name':'retour',subject:'Retour REP 900 — ['+L[1]+'] '+ti,niveau:L[1]+' — '+L[2].charAt(0).toLowerCase()+L[2].slice(1),partie:$('#fbPart').value,titre:ti,description:de,attendu:$('#fbExp').value.trim(),contexte:$('#fbCtxOn').checked?$('#fbCtx').value:'','bot-field':$('#fbBot').value};
-  FB.last=d; const bt=$('#fbSend'); bt.disabled=true; bt.textContent='Envoi…';
-  const box=$('#fbReady'), msg=$('#fbReadyT');
-  try{
-    const r=await fetch(FB.endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(d).toString()});
-    if(!r.ok) throw new Error('Erreur '+r.status);
-    box.classList.remove('ko'); msg.textContent='Merci, votre retour a bien été envoyé à l\'auteur. S\'il est retenu, il sera publié sans nom dans l\'onglet « Retours publiés », avec la réponse.'; $('#fbCopy').hidden=true;
-    $('#fbTitle').value=''; $('#fbDesc').value=''; $('#fbExp').value=''; $$('input[name="fblv"]').forEach(x=>x.checked=false);
-  }catch(x){
-    box.classList.add('ko'); msg.textContent='L\'envoi n\'a pas abouti (connexion coupée, ou page ouverte hors du site en ligne). Votre texte est conservé : réessayez dans un moment, ou copiez-le pour le garder.'; $('#fbCopy').hidden=false;
-  }
-  box.hidden=false; bt.disabled=false; bt.textContent='Envoyer le retour';
+  const attendu=$('#fbExp').value.trim();
+  const lignes=['['+niveau[1]+'] '+ti, 'Partie : '+$('#fbPart').value, '', de];
+  if(attendu) lignes.push('', 'Attendu : '+attendu);
+  if($('#fbCtxOn').checked) lignes.push('', $('#fbCtx').value);
+  const texte=$('#fbPrepared');
+  texte.value=lignes.join('\n');
+  /* courriel pré-rempli (sujet + texte) ; au-delà de ~1 800 caractères, certains logiciels de messagerie tronquent : le texte est alors coupé et le bouton « Copier » reste la voie complète */
+  const sujet='Retour REP 900 — ['+niveau[1]+'] '+ti, max=1800; let corps=texte.value;
+  if(encodeURIComponent(corps).length>max){ while(corps.length&&encodeURIComponent(corps).length>max-120) corps=corps.slice(0,-50); corps+='\n[…] Texte coupé : collez ici le texte complet copié depuis le simulateur.'; }
+  $('#fbMail').href='mailto:repsimulator@proton.me?subject='+encodeURIComponent(sujet)+'&body='+encodeURIComponent(corps);
+  box.hidden=false;
+  texte.focus();
+  $('#fbReadyT').textContent='Retour prêt à copier.';
 }
-function fbText(d){ d=d||FB.last||{}; return ['['+(d.niveau||'')+'] '+(d.titre||''),'Partie : '+(d.partie||''),'',d.description||'',d.attendu?'\nAttendu : '+d.attendu:'',d.contexte?'\n'+d.contexte:''].join('\n'); }
-async function fbCopy(){ try{ await navigator.clipboard.writeText(fbText()); $('#fbCopy').textContent='Texte copié'; }catch(x){ $('#fbCopy').textContent='Copie impossible'; } setTimeout(()=>{ const b=$('#fbCopy'); if(b) b.textContent='Copier le texte du retour'; },2500); }
+async function fbCopy(){
+  const texte=$('#fbPrepared'), statut=$('#fbReadyT');
+  try { await navigator.clipboard.writeText(texte.value); statut.textContent='Texte copié.'; }
+  catch { texte.focus(); texte.select(); statut.textContent='Le texte est sélectionné. Copiez-le avec votre clavier.'; }
+}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function fbLoad(force){
   const box=$('#fbItems');
