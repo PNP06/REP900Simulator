@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/simulateur.css">
 </head>
-<body>
+<body data-ddlab-pied="fixe">
 <header class="top"><div class="wrap hdr">
   <div class="bc"><div class="brand" title="© 2026 David Devesa. Tous droits réservés. repsimulator@proton.me">REP 900 <small>générique</small><small class="cpy">© David Devesa</small></div><div class="clock" id="clock">00:00:00</div></div>
   <div class="st"><span class="lamp g" id="b-lamp"></span><span id="b-state">—</span></div>
@@ -460,7 +460,7 @@
 <div class="ov fb" id="fb" hidden><div class="box wrap"><div class="brief">
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Retours et suggestions</h2><button class="ib" id="fbClose" aria-label="Fermer">✕</button></div>
   <div class="t">Aidez à améliorer le simulateur</div>
-  <p>Erreur de physique, consigne de conduite discutable, notion manquante, idée d'ergonomie : votre retour est envoyé directement à l'auteur, sans compte ni inscription. Les retours retenus sont publiés sans nom dans l'onglet « Retours publiés », avec la réponse.</p>
+  <p>Préparez votre retour dans le navigateur, puis copiez le texte dans un courriel à l’auteur. Les retours retenus sont publiés sans nom dans l’onglet « Retours publiés », avec la réponse.</p>
   <div class="row"><div class="seg"><button data-fbt="new">Nouveau retour</button><button data-fbt="list">Retours publiés</button></div></div>
   <form id="fbNew" novalidate>
    <h3>Niveau d'importance</h3>
@@ -473,16 +473,18 @@
    <label class="fl"><span>Ce qui serait attendu, avec une source si possible</span><textarea id="fbExp" rows="3" placeholder="Valeur ou comportement attendu, document de référence, retour d'expérience…"></textarea></label>
    <label class="chk"><input type="checkbox" id="fbCtxOn" checked> Joindre l'état de la simulation</label>
    <textarea id="fbCtx" rows="5" readonly class="ctx" aria-label="État de la simulation joint"></textarea>
-   <label class="hp" aria-hidden="true">Ne pas remplir <input id="fbBot" name="bot-field" tabindex="-1" autocomplete="off"></label>
-   <div class="row" style="margin-top:12px"><button class="btn pri" type="submit" id="fbSend">Envoyer le retour</button><span class="err" id="fbErr"></span></div>
-   <div class="ready" id="fbReady" hidden role="status"><p id="fbReadyT">Merci, votre retour a bien été envoyé.</p><button class="btn" type="button" id="fbCopy" hidden>Copier le texte du retour</button></div>
+   <div class="row" style="margin-top:12px"><button class="btn pri" type="submit" id="fbSend">Préparer le retour</button><span class="err" id="fbErr" role="status"></span></div>
+   <div class="ready" id="fbReady" hidden>
+    <label class="fl"><span>Texte à transmettre</span><textarea id="fbPrepared" rows="6" readonly class="ctx"></textarea></label>
+    <div class="row"><button class="btn" type="button" id="fbCopy">Copier le texte</button><a class="btn" href="mailto:repsimulator@proton.me">Ouvrir un courriel</a></div>
+    <p id="fbReadyT" role="status"></p>
+   </div>
   </form>
   <div id="fbList" hidden>
    <div class="row" style="justify-content:space-between;margin-top:12px"><div class="chips" id="fbFilt"></div><button class="btn sm" id="fbRef">Actualiser</button></div>
    <div id="fbItems"></div>
   </div>
  </div></div></div>
-<form name="retour" data-netlify="true" netlify-honeypot="bot-field" hidden><input type="hidden" name="form-name" value="retour"><input name="subject"><input name="niveau"><input name="partie"><input name="titre"><textarea name="description"></textarea><textarea name="attendu"></textarea><textarea name="contexte"></textarea><input name="bot-field"></form>
 <div class="gpop" id="gpop" hidden role="dialog" aria-label="Définition"></div>
 
 <script src="js/outils.js"></script>

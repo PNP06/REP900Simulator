@@ -1,11 +1,10 @@
 // Tests d'interface : node tests/interface.test.mjs (nécessite Playwright et Chromium).
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const url = 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
+const url = new URL('../index.html', import.meta.url).href;
 
 let fails = 0;
 const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'ÉCHEC') + ' ' + name + (info ? ' — ' + info : '')); if (!ok) fails++; };
@@ -40,9 +39,21 @@ lesson('l-div',{2:{pre:s=>{act('rodSel','R');act('rod','100');}},3:{pre:s=>act('
 return out; })()`;
 
 const browser = await chromium.launch();
+async function openPage(options) {
+  const page = await browser.newPage(options);
+  await page.route('https://ddlab.fr/pied.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      const badge = document.createElement('a');
+      badge.textContent = 'Droits d’auteur';
+      badge.style.position = document.body.dataset.ddlabPied === 'fixe' ? 'fixed' : 'static';
+      document.body.append(badge);
+    `,
+  }));
+  return page;
+}
 for (const [w, h, scheme] of [[1440, 900, 'dark'], [390, 844, 'light'], [320, 700, 'dark']]) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
-  const pg = await ctx.newPage(); const errs = [];
+  const pg = await openPage({ viewport: { width: w, height: h }, colorScheme: scheme }); const errs = [];
   pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.waitForTimeout(300);
   check(`${w}px : fenêtre « À propos » à la première visite`, await pg.evaluate(() => !document.querySelector('#about').hidden));
@@ -79,11 +90,11 @@ for (const [w, h, scheme] of [[1440, 900, 'dark'], [390, 844, 'light'], [320, 70
   const sw = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`${w}px : pas de défilement horizontal`, sw <= w, `${sw}px`);
   check(`${w}px : aucune erreur JavaScript`, errs.length === 0, errs.slice(0, 2).join(' | '));
-  await ctx.close();
+  await pg.close();
 }
 // Poste de pilotage sur ordinateur : tout tient dans l'écran, vues et familles, bandeau cliquable, cibles des leçons et des corrections atteignables.
 for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
-  const pg = await browser.newPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; launch('libre'); document.querySelector('#goBtn').click(); });
   await pg.waitForTimeout(400);
   const mc = await pg.evaluate(() => { const prev = A.mcharts.slice(); A.mcharts = ['pw']; buildMini();
@@ -152,13 +163,13 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   check(`${w}×${h} : aucune erreur JavaScript`, errs.length === 0, errs.slice(0, 2).join(' | '));
   await pg.close();
 }
-{ const pg = await browser.newPage({ viewport: { width: 390, height: 844 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+{ const pg = await openPage({ viewport: { width: 390, height: 844 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; launch('libre'); document.querySelector('#goBtn').click(); });
   const r = await pg.evaluate(() => Object.entries(BAND_CARD).filter(([id, k]) => { const c = document.querySelector('#rd-' + id); if (!c.getClientRects().length) return false; c.click(); return document.body.dataset.tab !== tabOf(document.querySelector('.card[data-c="' + k + '"]')); }).map(([id]) => id));
   check('Téléphone : une case du bandeau ouvre l\'onglet de sa carte', r.length === 0, r.join(', '));
   check('Téléphone : aucune erreur JavaScript', errs.length === 0, errs.slice(0, 2).join(' | '));
   await pg.close(); }
-{ const pg = await browser.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+{ const pg = await openPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; });
   for (const [id, ok, at] of await pg.evaluate(LESSONS)) check('Leçon ' + id + ' jouable de bout en bout', ok, at);
   const ec = await pg.evaluate(() => { const miss = SCN.filter(x => x.steps && x.steps.some(st => !st.e)).map(x => x.id);
@@ -204,11 +215,11 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   check('Fenêtre AAR : rouvrable depuis le débriefing, au-dessus de celui-ci', aw.deb && aw.top);
   check('Fenêtre AAR : pas réécrite sous le pointeur, le bouton « Fermer » répond', aw.stable && aw.ferme);
   check('Leçons : aucune erreur JavaScript', errs.length === 0, errs.slice(0, 2).join(' | ')); }
-// Retours : envoi Netlify Forms et onglet « Retours publiés », servis par un petit serveur local comme sur Netlify.
+// Retours préparés dans le navigateur et liste servie en statique.
 { const root = new URL('..', import.meta.url), posts = [];
   const sample = { maj: '2026-10-29', retours: [{ n: 1, date: '2026-10-20', niveau: 'incohérence', partie: 'Modèle physique', titre: 'Îlotage : Tmoy trop basse', description: 'Tmoy reste 5 °C sous Tref.', statut: 'ouvert', reponse: 'Bien vu, correction prévue.', date_reponse: '2026-10-22' }] };
   const srv = createServer((req, res) => {
-    if (req.method === 'POST') { let b = ''; req.on('data', c => b += c); req.on('end', () => { posts.push({ path: req.url, type: req.headers['content-type'], body: new URLSearchParams(b) }); res.end('ok'); }); return; }
+    if (req.method === 'POST') { posts.push(req.url); res.writeHead(405).end(); return; }
     if (req.url.startsWith('/retours.json')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(sample)); return; }
     const path = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html', ext = path.split('.').pop();
     if (path.includes('..')) { res.statusCode = 404; res.end(); return; }
@@ -216,25 +227,29 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + srv.address().port + '/';
-  const pg = await browser.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(base); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; closeTour(); openFB('new'); });
   const html = readFileSync(new URL('index.html', root), 'utf8');
-  check('Retours : formulaire statique détectable par Netlify', /<form name="retour" data-netlify="true" netlify-honeypot="bot-field"/.test(html));
-  const site = [html, readFileSync(new URL('css/simulateur.css', root), 'utf8'), ...[...html.matchAll(/<script src="([^"]+)"/g)].map(m => readFileSync(new URL(m[1], root), 'utf8'))].join('\n');
+  const scriptsLocaux = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => new URL(m[1], root)).filter(src => src.protocol === 'file:');
+  const site = [html, readFileSync(new URL('css/simulateur.css', root), 'utf8'), ...scriptsLocaux.map(src => readFileSync(src, 'utf8'))].join('\n');
   check('Retours : aucune mention du compte GitHub dans la page', !/github|pnp06/i.test(site));
   await pg.click('#fbSend');
   check('Retours : champs obligatoires signalés', /Il manque/.test(await pg.textContent('#fbErr')) && posts.length === 0);
   await pg.evaluate(() => { document.querySelector('input[name="fblv"]').checked = true; });
   await pg.fill('#fbTitle', 'Essai'); await pg.fill('#fbDesc', 'Description d\'essai');
+  await pg.uncheck('#fbCtxOn');
   await pg.click('#fbSend'); await pg.waitForSelector('#fbReady:not([hidden])');
-  const p = posts[0];
-  check('Retours : envoi au formulaire Netlify « retour »', !!p && p.path === '/' && /x-www-form-urlencoded/.test(p.type) && p.body.get('form-name') === 'retour' && p.body.get('titre') === 'Essai' && p.body.get('niveau').startsWith('Critique') && /P nucléaire|Aucune simulation/.test(p.body.get('contexte')), p && p.body.toString().slice(0, 120));
-  check('Retours : confirmation affichée et formulaire vidé', /bien été envoyé/.test(await pg.textContent('#fbReadyT')) && await pg.inputValue('#fbTitle') === '');
-  await pg.evaluate(() => { FB.endpoint = '/introuvable-' + Date.now(); document.querySelector('input[name="fblv"]').checked = true; });
-  await pg.route('**/introuvable-*', r => r.fulfill({ status: 404, body: '' }));
-  await pg.fill('#fbTitle', 'Essai 2'); await pg.fill('#fbDesc', 'Texte conservé'); await pg.click('#fbSend');
-  await pg.waitForFunction(() => document.querySelector('#fbReady').classList.contains('ko'));
-  check('Retours : échec d\'envoi signalé, texte conservé et copiable', await pg.inputValue('#fbDesc') === 'Texte conservé' && await pg.isVisible('#fbCopy'));
+  const texte = await pg.inputValue('#fbPrepared');
+  check('Retours : texte conservé et préparé localement', texte.includes('[Critique] Essai') && texte.includes("Description d'essai") && posts.length === 0 && await pg.inputValue('#fbTitle') === 'Essai');
+  check('Retours : contexte facultatif et adresse de courriel sans données', !texte.includes('Aucune simulation') && /^mailto:[^?]+$/.test(await pg.getByRole('link', { name: 'Ouvrir un courriel' }).getAttribute('href')));
+  await pg.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async value => { window.texteCopie = value; } },
+    });
+  });
+  await pg.click('#fbCopy');
+  await pg.waitForFunction(() => document.querySelector('#fbReadyT').textContent === 'Texte copié.');
+  check('Retours : le texte peut être copié sans envoi', await pg.evaluate(() => window.texteCopie) === texte && posts.length === 0);
   await pg.evaluate(() => fbTab('list')); await pg.waitForSelector('#fbItems .fbi');
   const li = await pg.evaluate(() => ({ t: document.querySelector('#fbItems .fbt').textContent, lv: document.querySelector('#fbItems .lvb').textContent }));
   await pg.click('#fbItems [data-fbc]');
@@ -245,7 +260,7 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   await pg.close(); srv.close(); }
 // Alimentations électriques : zone du synoptique, vue Électrique, manque de tension externe, commandes des diesels.
 for (const [w, h] of [[1440, 900], [390, 844]]) {
-  const pg = await browser.newPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; launch('libre'); document.querySelector('#goBtn').click(); A.paused = true; });
   await pg.waitForTimeout(300);
   const r = await pg.evaluate(() => {
@@ -282,7 +297,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
 }
 // Accident historique TMI : scénario à part, commandes et alarmes propres invisibles ailleurs.
 for (const [w, h] of [[1440, 900], [390, 844]]) {
-  const pg = await browser.newPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage({ viewport: { width: w, height: h } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url);
   const r = await pg.evaluate(() => {
     const o = {}, q = x => document.querySelector(x), vis = x => !!q(x) && q(x).offsetParent !== null;
@@ -322,7 +337,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
 }
 // Cohérence de l'interface (audits du 30/10/2026) : minuteur de fin, commandes après un automatisme, clavier, AAR, fenêtres.
 {
-  const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage({ viewport: { width: 1440, height: 900 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); document.querySelector('#about').hidden = true; });
   // une fin de séance programmée ne doit pas terminer la séance lancée juste après
   await pg.evaluate(() => { launch('libre'); document.querySelector('#goBtn').click(); A.paused = true; A.scn = Object.assign({}, A.scn, { end: () => true }); tick(A.s, A.ctx);
@@ -372,7 +387,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   await pg.close();
 }
 { // écran de portable (1520 × 810) : bandeau lisible, échelle de l'affichage, « En clair » repliable
-  const pg = await browser.newPage({ viewport: { width: 1520, height: 810 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const pg = await openPage({ viewport: { width: 1520, height: 810 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(url); await pg.evaluate(() => { store('about', 1); store('zoom', 1); document.querySelector('#about').hidden = true; launch('l-cin'); document.querySelector('#goBtn').click(); A.paused = true; updateUI(); });
   await pg.waitForTimeout(400);
   const bd = await pg.evaluate(() => { fitBand(); const cut = [], small = [];

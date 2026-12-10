@@ -34,7 +34,7 @@ La fenêtre « Limites et méthode » (menu d'accueil, À propos, Sources) déta
 
 ## Retours et suggestions
 
-Le simulateur comporte un formulaire « Retours et suggestions » (menu, et en fin d'exercice). Chaque retour est classé par niveau d'importance (critique, incohérence, manquant, amélioration, détail) et envoyé par Netlify Forms (formulaire `retour`), sans compte ni inscription pour l'utilisateur. L'auteur reçoit un courriel à chaque envoi (notification réglée dans Netlify, l'adresse n'apparaît pas dans le code). Un champ piège filtre les robots. Hors du site en ligne (fichier ouvert en local), l'envoi échoue proprement et propose de copier le texte.
+Le formulaire « Retours et suggestions » prépare le texte dans le navigateur. Le visiteur choisit un niveau d’importance et peut joindre le contexte simulé, puis copier le texte dans un courriel à l’auteur. Cette préparation fonctionne aussi en ouvrant le site localement.
 
 L'onglet « Retours publiés » lit le fichier `retours.json` publié avec le site. Pour publier un retour, l'ajouter au tableau `retours`, anonymisé :
 
@@ -47,7 +47,7 @@ L'onglet « Retours publiés » lit le fichier `retours.json` publié avec le si
 
 ## Mise en ligne
 
-Le site est publié par Netlify (`netlify.toml` : racine du dépôt publiée telle quelle, sans construction ; page et `retours.json` toujours revalidés).
+La configuration Cloudflare Workers dans `wrangler.jsonc` sert les fichiers statiques de la racine sans construction. `.assetsignore` exclut les sources de test et les documents internes du site statique.
 
 ## Modèle
 
