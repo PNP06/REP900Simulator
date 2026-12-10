@@ -1382,6 +1382,7 @@ details.eclair.ecd:not([open]){padding-block:4px}
 
 /* Fenêtre d'accueil (premier lancement) : courte, trois messages, la présentation complète se déplie. */
 #help{z-index:85}
+#fb{z-index:86}
 #about.abw{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #about.abw>.box{max-width:640px;margin-top:max(0px,calc(8vh - 20px))}
 #about.abw.abopen>.box{max-width:900px}

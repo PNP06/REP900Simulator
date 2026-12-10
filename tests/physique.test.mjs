@@ -157,5 +157,17 @@ const mdte = (failA, failB, dur) => { const s = makeState(P100); run(s, 5); s.el
   const { s } = mdte(true, true, 60); s.el.bat = 1e-6; run(s, 2);
   check('Batteries vides : état « contrôle-commande perdu » levé', s.el.batVide === true); }
 
+/* ---- Invariants logiciels (audit 2026-12-09) ---- */
+{ const s = makeState({ P: 0, R: 0, G: 0, coupled: false, xe: 0 });
+  const lnOk = Number.isFinite(s.lnPrev);
+  run(s, 1);
+  check('Invariant makeState(P=0 sans critR) : lnPrev et rate restent finis', lnOk && Number.isFinite(s.rate) && !Number.isNaN(s.Td), `lnPrev=${s.lnPrev.toFixed(1)} rate=${s.rate}`); }
+{ const a = volRea(NaN, 1000), b = volRea(1000, Infinity), c = volRea(7700, 7750);
+  check('Invariant volRea : entrées non finies ou Cb >= 7690 sans NaN', a.mode === '' && a.v === 0 && b.mode === '' && b.v === 0 && c.mode === '' && c.v === 0); }
+{ const s = makeState({ P: 0, critR: 170, R: 0, G: 'cal', SD: 225, coupled: false, xe: 0 });
+  s.pumps = [false, false, false]; s.Vv = 235; s.alpha = 1; s.flow = 0; s.n = 0; s.D = s.D.map(() => 0); s.Dh = s.Dh.map(() => 0);
+  step(s);
+  check('Invariant débit nul avec puissance nulle : Thot, Tcold et satMargin restent finis', Number.isFinite(s.Thot) && Number.isFinite(s.Tcold) && Number.isFinite(s.satMargin), `Thot=${s.Thot} Tcold=${s.Tcold}`); }
+
 console.log(fails ? `\n${fails} test(s) en échec` : '\nTous les tests passent');
 process.exit(fails ? 1 : 0);

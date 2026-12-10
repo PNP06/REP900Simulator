@@ -171,7 +171,7 @@ const ANIM={
 /* --- moteur de la visite --- */
 const TV={i:0,auto:false,tm:null,t0:0,dur:0,path:null};
 /* chapitres déjà lus (mémorisés par identifiant) et dernier chapitre ouvert */
-const tourVus=()=>new Set((store('tourVu')||[]).map(id=>TOUR.findIndex(c=>c.id===id)).filter(i=>i>=0));
+const tourVus=()=>new Set(storeArr('tourVu').map(id=>TOUR.findIndex(c=>c.id===id)).filter(i=>i>=0));
 const tourDernier=()=>{ const i=TOUR.findIndex(c=>c.id===store('tourLast')); return i>0?i:null; };
 const essentiel=()=>ESSENTIEL.map(id=>TOUR.findIndex(c=>c.id===id)).filter(i=>i>=0);
 /* chapitre suivant (dir 1) ou précédent (dir −1), dans le parcours choisi ; null en bout de parcours */
@@ -183,13 +183,15 @@ function tourNext(dir){
   const j=dir>0?P.find(x=>x>TV.i):[...P].reverse().find(x=>x<TV.i); return j==null?null:j;
 }
 function openTour(i,path){
+  if($('#tour').hidden) TV.prev=document.activeElement;
   if(A.s){ TV.wasPaused=A.paused; A.paused=true; syncAll(); }
   TV.seen=tourVus(); TV.path=path==='essentiel'?essentiel():null; if(TV.path&&i==null) i=TV.path[0];
   $('#menu').hidden=true; $('#tour').hidden=false;
   if(!$('#tplant').firstChild) $('#tplant').innerHTML=PLANT;
   tourGo(i||0);
+  requestAnimationFrame(()=>{ const tr=$('#tour'); if(!tr.hidden&&!tr.contains(document.activeElement)&&typeof ovFoc==='function'){ const f=ovFoc(tr)[0]; if(f) try{ f.focus({preventScroll:true}); }catch(e){} } });
 }
-function closeTour(){ cancelAnimationFrame(tourRAF); clearTimeout(TV.tm); TV.auto=false; $('#tour').hidden=true; if(A.s&&!A.done){ A.paused=TV.wasPaused; syncAll(); } else openMenu(); }
+function closeTour(){ cancelAnimationFrame(tourRAF); clearTimeout(TV.tm); TV.auto=false; $('#tour').hidden=true; const p=TV.prev; TV.prev=null; if(A.s&&!A.done){ A.paused=TV.wasPaused; syncAll(); if(p&&document.contains(p)&&p.getClientRects().length) try{ p.focus({preventScroll:true}); }catch(e){} } else openMenu(); }
 function tourGo(i){
   i=clamp(i,0,TOUR.length-1); TV.i=i; const c=TOUR[i];
   cancelAnimationFrame(tourRAF); $('#tinset').innerHTML=''; SFX.page();
@@ -690,6 +692,7 @@ function tourSearch(q){
 /* taille du texte et des schémas de la visite, réglée à part de celle du poste */
 const TZOOMS=[0.8,0.9,1,1.1,1.2,1.3,1.4,1.5];
 function setTourZoom(z){
+  if(!Number.isFinite(z)||!(z>0)) z=1;
   z=TZOOMS.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a,1); TV.zoom=z; store('tzoom',z);
   document.documentElement.style.setProperty('--tz',z); const v=$('#tzV'); if(v) v.textContent=Math.round(z*100)+' %';
   const m=$('#tzM'), p=$('#tzP'); if(m) m.disabled=z<=TZOOMS[0]; if(p) p.disabled=z>=TZOOMS[TZOOMS.length-1];

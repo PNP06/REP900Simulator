@@ -151,13 +151,14 @@ const PALB={
   pump:{kv:s=>kvH(s.pumps.map((p,i)=>['GMPP '+(i+1),p?'en service':'arrêtée'])),ctl:s=>document.body.classList.contains('tmi')?rowH('Pompes',s.pumps.map((p,i)=>btH('gmpp',(p?'Arrêter ':'Démarrer ')+(i+1),i)).join('')):'<p class="note">Les pompes primaires ne se commandent pas depuis le pupitre du simulateur ; leur perte est un aléa. Au-dessus de P7, la perte d\'une pompe arrête le réacteur.</p>'},
   is:{kv:s=>kvH([['IS',s.is?'en service, '+fmt(s.Qis,0)+' m³/h':'prête'],['P pressu',fmt(s.Ppzr,1)+' bar'],['Marge sat.',fmt(s.satMargin,1)+' °C']]),ctl:s=>(s.is?rowH('IS',btH('isStop','Arrêter l\'IS'))+(document.body.classList.contains('tmi')?rowH('Débit',sgH('isThr',[['1','100 %'],['0.5','50 %'],['0.1','10 %'],['0','0 %']])):''):'<p class="note">L\'IS manuelle se déclenche depuis la famille Sûreté, avec confirmation.</p>')}
 };
-function palOpen(c,ev){
-  if(!SYC[c]) return; SY.pal=c; const w=$('#synw'), b=w.getBoundingClientRect();
+function palOpen(c,ev,focusIn){
+  if(!SYC[c]) return; if(!$('#synpal')) SY.prev=document.activeElement; SY.pal=c; const w=$('#synw'), b=w.getBoundingClientRect();
   SY.at=ev?[ev.clientX-b.left+w.scrollLeft+12,ev.clientY-b.top+w.scrollTop+8]:[20,20];
   let p=$('#synpal'); if(!p){ p=document.createElement('div'); p.id='synpal'; p.className='synpal'; p.setAttribute('role','dialog'); w.appendChild(p); }
   p.dataset.h=''; palUpd(true); updSyn(A.s);
+  if(focusIn&&typeof ovFoc==='function'){ const f=ovFoc(p)[0]; if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
 }
-function palClose(){ SY.pal=null; const p=$('#synpal'); if(p) p.remove(); if(A.s) updSyn(A.s); }
+function palClose(restore){ SY.pal=null; const p=$('#synpal'), wasIn=p&&p.contains(document.activeElement); if(p) p.remove(); if(A.s) updSyn(A.s); const pr=SY.prev; SY.prev=null; if((restore||wasIn)&&pr&&document.contains(pr)&&pr.getClientRects().length) try{ pr.focus({preventScroll:true}); }catch(e){} }
 function palUpd(force){
   const p=$('#synpal'), s=A.s, c=SY.pal; if(!p||!s||!c) return;
   if(!force&&p.contains(document.activeElement)&&document.activeElement.type==='range') return;
@@ -169,13 +170,13 @@ function palUpd(force){
   const w=$('#synw'); let [x,y]=SY.at; x=Math.max(4,Math.min(x,w.scrollWidth-p.offsetWidth-4)); y=Math.max(4,Math.min(y,w.scrollHeight-p.offsetHeight-4)); p.style.left=x+'px'; p.style.top=y+'px';
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-palx]')){ palClose(); return; }
+  if(e.target.closest('[data-palx]')){ palClose(true); return; }
   const pf=e.target.closest('[data-palfam]'); if(pf){ const c=pf.dataset.palfam; palClose(); openCard(SYC[c].card); return; }
   const z=e.target.closest('#synw [data-syv]'); if(z){ palClose(); openCard(z.dataset.syv); return; }
   const g=e.target.closest('#synw [data-sy]'); if(g&&!e.target.closest('#synpal')){ if(SY.pal===g.dataset.sy) palClose(); else palOpen(g.dataset.sy,e); return; }
   if(SY.pal&&!e.target.closest('#synpal')&&e.target.closest('#synw')) palClose();
 });
-document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#synw [data-syv]')){ e.preventDefault(); openCard(e.target.closest('[data-syv]').dataset.syv); return; } if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#synw .stg')){ e.preventDefault(); const g=e.target.closest('.stg'), r=g.getBoundingClientRect(); palOpen(g.dataset.sy,{clientX:r.left,clientY:r.bottom}); } if(e.key==='Escape'&&SY.pal) palClose(); });
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#synw [data-syv]')){ e.preventDefault(); openCard(e.target.closest('[data-syv]').dataset.syv); return; } if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#synw .stg')){ e.preventDefault(); const g=e.target.closest('.stg'), r=g.getBoundingClientRect(); palOpen(g.dataset.sy,{clientX:r.left,clientY:r.bottom},true); } });
 /* curseurs de la palette : pilotent le curseur de la carte, qui garde toute la logique */
 document.addEventListener('input',e=>{ const r=e.target.closest('[data-rng]'); if(!r) return; const src=$(r.dataset.rng); src.value=r.value; src.dispatchEvent(new Event('input',{bubbles:true})); const o=document.querySelector('[data-rngo="'+r.dataset.rng+'"]'); if(o) o.textContent=$(r.dataset.rng+'O').textContent; });
 document.addEventListener('change',e=>{ const r=e.target.closest('[data-rng]'); if(!r) return; $(r.dataset.rng).dispatchEvent(new Event('change',{bubbles:true})); });

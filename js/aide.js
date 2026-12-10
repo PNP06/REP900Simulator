@@ -212,7 +212,15 @@ function glossDom(root){
     if(changed){ parts.push(document.createTextNode(txt)); const f=document.createDocumentFragment(); parts.forEach(x=>f.appendChild(x)); node.parentNode.replaceChild(f,node); }
   }
 }
-function showGloss(i){ const g=GRE[i]; if(!g) return; $('#gpop').innerHTML='<div class="gp-h"><b>'+g.k+'</b><button class="ib" id="gpX" aria-label="Fermer">✕</button></div><p>'+g.d+'</p><button class="gp-l" id="gpL">Tout le lexique</button>'; $('#gpop').hidden=false; $('#gpX').onclick=()=>$('#gpop').hidden=true; $('#gpL').onclick=()=>{ $('#gpop').hidden=true; openLex(); }; }
+let gpopPrev=null;
+function closeGloss(){
+  const w=$('#gpop'); if(w.hidden) return;
+  const inPop=w.contains(document.activeElement);
+  w.hidden=true;
+  if(inPop&&gpopPrev&&document.contains(gpopPrev)&&gpopPrev.getClientRects().length) try{ gpopPrev.focus({preventScroll:true}); }catch(e){}
+  gpopPrev=null;
+}
+function showGloss(i){ const g=GRE[i]; if(!g) return; if($('#gpop').hidden) gpopPrev=document.activeElement; $('#gpop').innerHTML='<div class="gp-h"><b>'+g.k+'</b><button class="ib" id="gpX" aria-label="Fermer">✕</button></div><p>'+g.d+'</p><button class="gp-l" id="gpL">Tout le lexique</button>'; $('#gpop').hidden=false; $('#gpX').onclick=closeGloss; $('#gpL').onclick=()=>{ $('#gpop').hidden=true; gpopPrev=null; openLex(); }; try{ $('#gpX').focus({preventScroll:true}); }catch(e){} }
 function openLex(){
   if(A.s){ helpWasPaused=$('#help').hidden?A.paused:helpWasPaused; A.paused=true; syncAll(); }
   const L=GRE.map(g=>g).sort((a,b)=>a.k.localeCompare(b.k,'fr'));
