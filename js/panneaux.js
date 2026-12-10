@@ -46,6 +46,10 @@ function fbSubmit(e){
   if($('#fbCtxOn').checked) lignes.push('', $('#fbCtx').value);
   const texte=$('#fbPrepared');
   texte.value=lignes.join('\n');
+  /* courriel pré-rempli (sujet + texte) ; au-delà de ~1 800 caractères, certains logiciels de messagerie tronquent : le texte est alors coupé et le bouton « Copier » reste la voie complète */
+  const sujet='Retour REP 900 — ['+niveau[1]+'] '+ti, max=1800; let corps=texte.value;
+  if(encodeURIComponent(corps).length>max){ while(corps.length&&encodeURIComponent(corps).length>max-120) corps=corps.slice(0,-50); corps+='\n[…] Texte coupé : collez ici le texte complet copié depuis le simulateur.'; }
+  $('#fbMail').href='mailto:repsimulator@proton.me?subject='+encodeURIComponent(sujet)+'&body='+encodeURIComponent(corps);
   box.hidden=false;
   texte.focus();
   $('#fbReadyT').textContent='Retour prêt à copier.';

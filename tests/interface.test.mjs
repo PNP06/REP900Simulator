@@ -241,7 +241,12 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   await pg.click('#fbSend'); await pg.waitForSelector('#fbReady:not([hidden])');
   const texte = await pg.inputValue('#fbPrepared');
   check('Retours : texte conservé et préparé localement', texte.includes('[Critique] Essai') && texte.includes("Description d'essai") && posts.length === 0 && await pg.inputValue('#fbTitle') === 'Essai');
-  check('Retours : contexte facultatif et adresse de courriel sans données', !texte.includes('Aucune simulation') && /^mailto:[^?]+$/.test(await pg.getByRole('link', { name: 'Ouvrir un courriel' }).getAttribute('href')));
+  const mail = new URL(await pg.getByRole('link', { name: 'Ouvrir un courriel' }).getAttribute('href'));
+  check('Retours : contexte facultatif et courriel pré-rempli (sujet et texte)', !texte.includes('Aucune simulation') && mail.protocol === 'mailto:' && mail.pathname === 'repsimulator@proton.me' && mail.searchParams.get('subject') === 'Retour REP 900 — [Critique] Essai' && mail.searchParams.get('body') === texte);
+  await pg.fill('#fbDesc', 'Très long retour. '.repeat(400)); await pg.click('#fbSend');
+  const long = await pg.getByRole('link', { name: 'Ouvrir un courriel' }).getAttribute('href');
+  check('Retours : courriel pré-rempli borné pour un très long retour', long.length <= 2100 && decodeURIComponent(long).includes('Texte coupé'), long.length + ' caractères');
+  await pg.fill('#fbDesc', "Description d'essai"); await pg.click('#fbSend');
   await pg.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true, value: { writeText: async value => { window.texteCopie = value; } },
