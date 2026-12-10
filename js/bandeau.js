@@ -78,7 +78,7 @@ function updateBand(s){
     const zt=c.zt?c.zt(s):'', tip=c.k+' · '+(c.sb?c.sb(s)+(zt?' · '+zt:'')+' — ':'')+'clic : carte « '+BAND_TIP[c.id]+' »'; if(cell.title!==tip) cell.title=tip;
     if(c.gz){ const z=c.gz, el=document.getElementById('g-'+c.id), pc=v=>Number.isFinite(v)?clamp((v-z.min)/(z.max-z.min)*100,0,100):0;
       const lo=typeof z.lo==='function'?z.lo(s):z.lo, hi=typeof z.hi==='function'?z.hi(s):z.hi, n=el.firstChild;
-      n.style.left=pc(lo)+'%'; n.style.width=Math.max(0,pc(hi)-pc(lo))+'%'; el.lastChild.style.left=pc(z.x(s))+'%'; }
+      n.style.left=pc(lo)+'%'; n.style.width=Math.max(0,pc(hi)-pc(lo))+'%'; const xv=z.x(s); el.lastChild.style.visibility=Number.isFinite(xv)?'':'hidden'; el.lastChild.style.left=pc(xv)+'%'; }
   }
 }
 /* mini-courbes sous les valeurs (derrière sur téléphone) et mini-diagramme ΔI (toutes les 0,5 s) : 5 min de temps simulé, plus long en accéléré */
