@@ -5,7 +5,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "test": "node tests/physique.test.mjs && node tests/interface.test.mjs",
+    "test": "node tests/physique.test.mjs && node tests/interface.test.mjs && node tests/audit.test.mjs",
     "instantane": "node tests/instantane.mjs"
   },
   "devDependencies": {

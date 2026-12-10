@@ -10,8 +10,11 @@
 'use strict';
 /* ================= Sons ================= */
 const SND={ctx:null,m:null,pref:{on:true,amb:true,cnt:true,alm:true,ui:true,vol:0.7,amv:0.25},lastAl:0,amb:null,clickBuf:null,horn:null,hs:{r:0,a:0}};
-const sndMaster=()=>SND.pref.on?0.75*SND.pref.vol:0;
-{ const p=store('snd'); if(p&&typeof p==='object') Object.assign(SND.pref,p); }
+const sndMaster=()=>SND.pref.on?0.75*clamp(Number.isFinite(SND.pref.vol)?SND.pref.vol:0.7,0,1):0;
+{ const p=store('snd'); if(p&&typeof p==='object'&&!Array.isArray(p)){
+  for(const k of ['on','amb','cnt','alm','ui']) if(typeof p[k]==='boolean') SND.pref[k]=p[k];
+  for(const k of ['vol','amv']) if(typeof p[k]==='number'&&Number.isFinite(p[k])) SND.pref[k]=clamp(p[k],0,1);
+} }
 function sndInit(){
   try{
     if(!SND.ctx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; SND.ctx=new AC(); SND.m=SND.ctx.createGain(); SND.m.gain.value=sndMaster(); SND.m.connect(SND.ctx.destination);
@@ -74,7 +77,7 @@ function sndAmbient(s,active){
     SND.amb={gS,gH};
   }
   const on=active&&SND.pref.amb;
-  const k=SND.pref.amv, steam=on?(0.03+0.12*Math.min(1,s.Wst))*k:0, hum=on?(0.004+0.005*s.pumps.filter(Boolean).length/3)*k:0;
+  const k=clamp(Number.isFinite(SND.pref.amv)?SND.pref.amv:0.25,0,1), steam=on?(0.03+0.12*Math.min(1,s.Wst))*k:0, hum=on?(0.004+0.005*s.pumps.filter(Boolean).length/3)*k:0;
   SND.amb.gS.gain.setTargetAtTime(steam,c.currentTime,0.6); SND.amb.gH.gain.setTargetAtTime(hum,c.currentTime,0.6);
 }
 function sndApply(){ store('snd',SND.pref); if(SND.m) SND.m.gain.setTargetAtTime(sndMaster(),SND.ctx.currentTime,0.05); const b=$('#sndBtn'); if(b){ b.innerHTML=SND.pref.on?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'; b.setAttribute('aria-label',SND.pref.on?'Couper le son':'Activer le son'); b.classList.toggle('off',!SND.pref.on); }

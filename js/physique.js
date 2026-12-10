@@ -54,7 +54,7 @@ function rCrit(s){ const f=R=>rhoAt(s,{R}); if(f(225)<0) return null; if(f(0)>=0
 function rRetour(s,cible){ const fb=-((s.rho.dop||0)+(s.rho.mod||0)), r0=s.rods.R.p, base=rhoAt(s,{R:r0});
   const f=x=>rhoAt(s,{R:x})-base+fb; let lo=0,hi=r0; if(f(r0)<=cible) return r0; if(f(0)>cible) return 0;
   for(let i=0;i<40;i++){ const m=(lo+hi)/2; if(f(m)>cible) hi=m; else lo=m; } return (lo+hi)/2; }
-function volRea(C0,C1){ if(!(C0>0)||Math.abs(C1-C0)<0.05) return {mode:'',v:0}; if(C1<C0) return {mode:'dil',v:270*Math.log(C0/Math.max(C1,0.5))}; return {mode:'bor',v:270*Math.log((7700-C0)/(7700-Math.min(C1,7690)))}; }
+function volRea(C0,C1){ if(!Number.isFinite(C0)||!Number.isFinite(C1)||!(C0>0)||Math.abs(C1-C0)<0.05) return {mode:'',v:0}; if(C1<C0) return {mode:'dil',v:270*Math.log(C0/Math.max(C1,0.5))}; if(C0>=7690) return {mode:'',v:0}; return {mode:'bor',v:270*Math.log((7700-C0)/(7700-Math.min(C1,7690)))}; }
 
 /* ================= Etat initial ================= */
 function makeState(o){
@@ -91,7 +91,7 @@ function makeState(o){
   s.Cb=Cb; s.rods.R.p=s.rods.R.tg=rSave;
   if(o.dCb) s.Cb+=o.dCb; /* bore volontairement au-dessus du critique : divergence par dilution */
   if(o.critR!=null && P<1e-6){ const r=rhoParts(s).tot*1e-5; s.n=r<-1e-6?K.SRC/(-r):1e-9; s.D=BI.map(()=>s.n); }
-  s.lnPrev=Math.log(s.n); s.srInhib=s.n>1e-7; s.p10=s.n>0.10; s.lowBlk=s.p10;
+  s.lnPrev=Math.log(Math.max(s.n,1e-14)); s.srInhib=s.n>1e-7; s.p10=s.n>0.10; s.lowBlk=s.p10;
   s.Tthot=s.Tavg; s.Thot=s.Tavg+18.5*P; s.Tcold=s.Tavg-18.5*P; s.Tg=s.Thot+30*P; s.TgMax=s.Tg; s.Ttc=s.Thot;
   s.rho=rhoParts(s); s.DI=0; s.AO=0; s.Qcore=P;
   return s;
@@ -235,7 +235,7 @@ function step(s){
   s.vib=np>0&&s.sat?clamp(s.alpha*4,0,1):0;
   if(np>0) ft*=1-0.5*s.vib; else ft*=1-clamp(s.alpha/0.15,0,1);
   s.flow+=(ft-s.flow)/(ft<s.flow?20:8)*dt;
-  const dTc=Math.min(90,37*Q/s.flow);
+  const dTc=s.flow>0?Math.min(90,37*Q/s.flow):(Q>0?90:0);
   s.Thot=s.Tavg+dTc/2; s.Tcold=s.Tavg-dTc/2;
   /* GV qui s'assèchent : Linv = −20 correspond à des GV vides ; en dessous de −5, le faisceau de tubes se dénoie
      et l'échange baisse jusqu'à zéro. Sans eau, les GV ne refroidissent plus le primaire. */

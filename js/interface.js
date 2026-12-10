@@ -10,8 +10,8 @@
 'use strict';
 /* ================= Application ================= */
 const A={mwin:1800,s:null,scn:null,ctx:null,speed:1,paused:true,acc:0,done:false,win:1800,charts:['pw','tp','pp','lv'],mcharts:['pw','tp','pp','lv'],tab:'synop'};
-{ const c=store('charts'); if(Array.isArray(c)&&c.length) A.charts=c; }
-{ const c=store('mcharts'); if(Array.isArray(c)&&c.length) A.mcharts=c; }
+{ const c=storeArr('charts'); if(c.length) A.charts=c; }
+{ const c=storeArr('mcharts'); if(c.length) A.mcharts=c; }
 
 function newCtx(scn,s){
   const st={maxN:s.n,minTd:Infinity,tw:0,tT:0,tDI:0,tR:0,aar:null,isT:null,turbTrip:null,rLow:false,rVeryLow:false,rampViol:false,sebim:false};
@@ -200,7 +200,7 @@ function twoStep(btn,label,armed,fn){
 twoStep($('#aarBtn'),'AAR manuel','Confirmer l\'AAR',()=>act('aar'));
 twoStep($('#isBtn'),'IS manuelle','Confirmer l\'IS',()=>act('is'));
 
-document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('#band .rd')){ e.preventDefault(); e.target.click(); return; } if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('g')){ e.preventDefault(); showGloss(+e.target.dataset.g); } if(e.key==='Escape'){ if(!$('#gpop').hidden) $('#gpop').hidden=true; else if(!$('#help').hidden) closeHelp(); else if(!$('#limov').hidden) $('#limov').hidden=true; else if(!$('#srcov').hidden) $('#srcov').hidden=true; else if(!$('#about').hidden) $('#about').hidden=true; } });
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('#band .rd')){ e.preventDefault(); e.target.click(); return; } if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('g')){ e.preventDefault(); showGloss(+e.target.dataset.g); } });
 /* Pages de lecture (À propos, Sources, Limites et méthode) : une page pleine à la fois, avec un menu latéral commun.
    Ouverte au premier lancement, « À propos » reste une fenêtre d'accueil courte (classe abw). */
 const RD_NAV=[['about','data-about','À propos','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/>'],['srcov','data-src','Sources','<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>'],['limov','data-lim','Limites et méthode','<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'],[null,'data-lex','Lexique','<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6"/>'],[null,'data-fbopen="list"','Retours publiés','<path d="M4 5h16v11H9l-5 4z"/>']];
@@ -301,6 +301,7 @@ let FIT_EX=0;
 /* taille de l'affichage (bureau) : le bandeau et le poste sont agrandis ou réduits d'un bloc, la mise en page se recalcule */
 const ZOOMS=[0.8,0.9,1,1.1,1.2,1.3,1.4];
 function setZoom(z){
+  if(!Number.isFinite(z)||!(z>0)) z=1;
   z=ZOOMS.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a,1); A.zoom=z; store('zoom',z);
   document.documentElement.style.setProperty('--uiz',z); const v=$('#zmV'); if(v) v.textContent=Math.round(z*100)+' %';
   const m=$('#zmM'), p=$('#zmP'); if(m) m.disabled=z<=ZOOMS[0]; if(p) p.disabled=z>=ZOOMS[ZOOMS.length-1];
@@ -427,7 +428,7 @@ function updateUI(){
   T('i-dh',fmt(s.Qdh*100,2)+' %');
   /* réactivité */
   const rp=s.rho, scale=8000;
-  const rb=(id,v)=>{ const e=document.getElementById(id); const w=clamp(Math.abs(v)/scale,0,1)*50; e.style.left=(v<0?50-w:50)+'%'; e.style.width=w+'%'; e.style.background=v<0?'var(--cold)':'var(--hot)'; };
+  const rb=(id,v)=>{ const e=document.getElementById(id); const w=Number.isFinite(v)?clamp(Math.abs(v)/scale,0,1)*50:0; e.style.left=(v<0?50-w:50)+'%'; e.style.width=w+'%'; e.style.background=v<0?'var(--cold)':'var(--hot)'; };
   for(const k of ['rods','bore','mod','dop','xe','exc']){ T('r-'+k,sgn(rp[k],0)); rb('rb-'+k,rp[k]); }
   T('r-am','(α '+fmt(rp.am,1)+' pcm/°C)');
   T('r-tot',sgn(rp.tot,0)+' pcm'+(rp.tot<-500?' · marge d\'arrêt '+fmt(-rp.tot,0):''));
@@ -546,7 +547,7 @@ function finish(){
   const realTitle=scn.mystery?scn.realTitle:scn.title;
   if(scn.steps){
     const fin=c.step>=scn.steps.length-1, tu=scn.kind==='tuto';
-    if(fin){ const d=store('done')||{}; d[scn.id]=1; store('done',d); }
+    if(fin){ const d=storeObj('done'); d[scn.id]=1; store('done',d); }
     h='<h2>'+(tu?'Tutoriel':'Leçon guidée')+'</h2><div class="t">'+scn.title+(fin?' — terminé':' — interrompu')+'</div><p>Étapes parcourues : '+(c.step+1)+' / '+scn.steps.length+'.</p>'+(tu&&scn.next?scn.next:tu?'<p>Suite conseillée : les <b>leçons guidées</b> (cinétique, contre-réactions, ΔI, xénon…), puis l\'exercice <b>Divergence</b>.</p>':'<p>Les « ? » de chaque carte résument les notions de cette leçon.</p>');
   } else if(scn.kind==='libre'){
     h='<h2>Pilotage libre</h2><div class="t">Bilan du quart</div><p>Durée simulée : '+dur(s.t)+'.</p>';
@@ -568,7 +569,7 @@ function finish(){
       if(isDeb()&&scn.d) h+=ecBox(scn.d,'En clair : ce qu\'il fallait comprendre');
       h+='<h3>Conduite attendue</h3><p>'+scn.expected+'</p>';
       h+=statsHTML(s,c);
-      if(!wasDemo){ const best=store('best')||{}; const key=scn.mystery?'myst':scn.id; if(best[key]==null||stars>best[key]){ best[key]=stars; store('best',best); } }
+      if(!wasDemo){ const best=storeObj('best'); const key=scn.mystery?'myst':scn.id; const prev=Number.isInteger(best[key])&&best[key]>=0&&best[key]<=3?best[key]:null; if(prev==null||stars>prev){ best[key]=stars; store('best',best); } }
     }
   }
   if(s.aars&&s.aars.length) h+='<div class="row" style="margin-top:10px"><button class="btn" id="dAar">Pourquoi l\'AAR ?</button>'+(s.aars.length>1?'<small style="color:var(--mute)">'+s.aars.length+' AAR pendant la séance</small>':'')+'</div>';
@@ -601,11 +602,13 @@ const HM_IC={
 const hmIc=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+HM_IC[k]+'</svg>';
 const HM_CATS=[['app','Pour débuter'],['lecon','Leçons guidées'],['exo','Exercices'],['alea','Aléas'],['histo','Accidents historiques'],['demo','Corrections commentées'],['libre','Pilotage libre'],['tout','Tout']];
 const HM_KIND={tuto:'Tutoriel',lecon:'Leçon guidée',exo:'Exercice',alea:'Aléa',histo:'Accident historique',libre:'Pilotage libre'};
-const HM={cat:store('hmCat')||'app'};
+const hmValidCat=k=>typeof k==='string'&&HM_CATS.some(c=>c[0]===k)?k:'app';
+const HM={cat:hmValidCat(store('hmCat'))};
 function hmCards(cat){
-  const best=store('best')||{}, done=store('done')||{}, nVus=tourVus().size;
+  const best=storeObj('best'), done=storeObj('done'), nVus=tourVus().size;
+  const bestStars=id=>{ const v=best[id]; return Number.isInteger(v)&&v>=0&&v<=3?v:null; };
   const lvl=d=>'<span class="hm-lvl" aria-label="Difficulté '+d+' sur 3">Difficulté <i'+(d>=1?' class="on"':'')+'></i><i'+(d>=2?' class="on"':'')+'></i><i'+(d>=3?' class="on"':'')+'></i></span>';
-  const card=x=>'<button class="sc hm-sc" data-scn="'+x.id+'"><span class="hm-k k-'+x.kind+'">'+hmIc(x.kind)+HM_KIND[x.kind]+'</span><span class="t">'+x.title+'</span><span class="d">'+x.desc+'</span><span class="m"><span>'+(x.kind==='lecon'?'Leçon · '+(x.speed>=60?'longue (×300)':'15 à 25 min'):x.diff?lvl(x.diff):'Sans évaluation')+'</span><span class="hm-st">'+(done[x.id]?'<span class="done-tag">✓ terminé</span>':'')+(best[x.id]!=null?'<span class="stars" aria-label="Meilleur résultat : '+best[x.id]+' sur 3">'+'★'.repeat(best[x.id])+'☆'.repeat(3-best[x.id])+'</span>':'')+'</span></span></button>';
+  const card=x=>{ const bs=bestStars(x.id); return '<button class="sc hm-sc" data-scn="'+x.id+'"><span class="hm-k k-'+x.kind+'">'+hmIc(x.kind)+HM_KIND[x.kind]+'</span><span class="t">'+x.title+'</span><span class="d">'+x.desc+'</span><span class="m"><span>'+(x.kind==='lecon'?'Leçon · '+(x.speed>=60?'longue (×300)':'15 à 25 min'):x.diff?lvl(x.diff):'Sans évaluation')+'</span><span class="hm-st">'+(done[x.id]?'<span class="done-tag">✓ terminé</span>':'')+(bs!=null?'<span class="stars" aria-label="Meilleur résultat : '+bs+' sur 3">'+'★'.repeat(bs)+'☆'.repeat(3-bs)+'</span>':'')+'</span></span></button>'; };
   const app=()=>'<button class="sc hm-sc tourc" data-tourgo="0"><span class="hm-k k-app">'+hmIc('app')+'Formation <span class="reco">Pour commencer</span></span><span class="t">Formation</span><span class="d">Chapitres illustrés, sans manipulation : fission, réaction en chaîne, circuits, pilotage, électricité, xénon, sûreté, Three Mile Island, Fukushima.</span><span class="m"><span>'+TOUR.length+' chapitres en '+THEMES.length+' thèmes · 50 à 60 min'+(nVus?' · '+nVus+' lus':'')+'</span>'+(done.tour?'<span class="done-tag">✓ vu</span>':'')+'</span></button>'
     +'<button class="sc hm-sc tourc" data-tourgo="" data-path="essentiel"><span class="hm-k k-app">'+hmIc('app')+'Formation</span><span class="t">L\'essentiel en 15 minutes</span><span class="d">Douze chapitres pour comprendre l\'idée générale : la centrale, la réaction en chaîne, la stabilité, le pilotage, les circuits, la sûreté et la salle de commande.</span><span class="m"><span>'+ESSENTIEL.length+' chapitres · 15 min environ</span>'+(done.essentiel?'<span class="done-tag">✓ vu</span>':'')+'</span></button>'
     +SCN.filter(x=>x.kind==='tuto').map(card).join('');
@@ -616,14 +619,14 @@ function hmCards(cat){
 }
 function hmCount(k){ return k==='app'?2+SCN.filter(x=>x.kind==='tuto').length:k==='demo'?DEMO_IDS.length:k==='tout'?2+SCN.length+DEMO_IDS.length:SCN.filter(x=>x.kind===k).length; }
 function hmSetCat(k,scroll){
-  HM.cat=k; store('hmCat',k);
+  k=hmValidCat(k); HM.cat=k; store('hmCat',k);
   $$('#hmFilt [data-hcat]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hcat===k)));
   $("#hmCatList").innerHTML=hmCards(k);
   if(scroll) $('#hm-cat').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 }
 function openMenu(){
   A.paused=true; syncAll();
-  const nVus=tourVus().size, dern=tourDernier(), done=store('done')||{};
+  const nVus=tourVus().size, dern=tourDernier(), done=storeObj('done');
   if(!$('#hmPlant').firstChild) $('#hmPlant').innerHTML=PLANT.replace(/ id="[^"]*"/g,'').replace('role="img"','role="img" focusable="false"');
   const row=(lab,meta,attr)=>'<li><button type="button" '+attr+'><span>'+lab+'</span><span class="hm-rm">'+meta+'</span></button></li>';
   const path=(n,ic,t,who,d,rows,reco)=>'<div class="hm-path'+(reco?' hm-reco':'')+'"><div class="hm-ph"><span class="hm-pic">'+hmIc(ic)+'</span><span class="hm-pn">Étape '+n+'</span></div>'+(reco?'<span class="reco">Pour commencer</span>':'')+'<h3>'+t+'</h3><span class="hm-who">'+who+'</span><p>'+d+'</p><ul>'+rows+'</ul></div>';
@@ -656,5 +659,4 @@ $('#menu').addEventListener('click',e=>{
   if(e.target.closest('#hmSetClose')){ hmSet(false); $('#hmSetBtn').focus(); return; }
   if(!$('#hmSet').hidden&&!e.target.closest('#hmSet')) hmSet(false);
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#hmSet').hidden){ hmSet(false); $('#hmSetBtn').focus(); } });
 { const r=store('rnd'); if(r) $('#rndAlea').checked=true; $('#rndAlea').addEventListener('change',e=>store('rnd',e.target.checked)); }

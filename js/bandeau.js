@@ -32,7 +32,7 @@ const PIC={
   spr:'<path d="M5 9h14"/><path d="M12 4v5M7 13l-1 3M12 13v3M17 13l1 3M9 19l-.5 1.5M15 19l.5 1.5"/>'
 };
 const pic=(k,c)=>'<svg class="'+(c||'pic')+'" viewBox="0 0 24 24" aria-hidden="true">'+(PIC[k]||'')+'</svg>';
-const chip=(cls,t,ic,p)=>'<span class="bchip '+cls+'"'+(p!=null?' style="--p:'+(p*100).toFixed(1)+'%"':'')+'>'+(ic?pic(ic,'ci'):'<i class="dot"></i>')+'<span>'+t+'</span></span>';
+const chip=(cls,t,ic,p)=>'<span class="bchip '+cls+'"'+(p!=null&&Number.isFinite(p)?' style="--p:'+(clamp(p,0,1)*100).toFixed(1)+'%"':'')+'>'+(ic?pic(ic,'ci'):'<i class="dot"></i>')+'<span>'+t+'</span></span>';
 const rampOn=s=>s.coupled&&!s.ilot&&Math.abs(s.LtSet-s.Lt)>0.002;
 const BG=[
  {g:'core',t:'Cœur',c:[
@@ -62,7 +62,7 @@ const BG=[
 const BAND_TIP={pn:'Instrumentation neutronique',td:'Bilan de réactivité',rg:'Grappes de commande',di:'Diagramme de pilotage ΔI',cb:'Bore — RCV / REA',tm:'Courbes clés',th:'Synoptique',pp:'Pressuriseur — RCV',lp:'Pressuriseur — RCV',pe:'Turbine — GCT',psg:'Eau alimentaire — ARE / ASG',lg:'Eau alimentaire — ARE / ASG',dtm:'Protection et sauvegarde',sat:'Chaussette P-T'};
 function buildBand(){
   $('#band').innerHTML=BG.map(g=>'<div class="bg" data-g="'+g.g+'" style="--n:'+g.c.length+'"><div class="bgh">'+g.t+'</div><div class="bgc">'+g.c.map(c=>'<div class="rd'+(c.m?' mb':'')+(c.sp?' hsp':'')+(c.z?' hz':'')+(c.dg?' hdg':'')+'" id="rd-'+c.id+'" role="button" tabindex="0" aria-label="'+c.k+' : ouvrir la carte « '+BAND_TIP[c.id]+' »">'+(c.sp?'<div class="bsp" id="sp-'+c.id+'"></div>':'')+(c.dg?'<div class="bdg" id="dg-'+c.id+'"></div>':'')+'<div class="k">'+pic(c.id)+'<span'+(c.ks?' data-ks="'+c.ks+'"':'')+'>'+c.k+'</span></div><div class="v"><span class="vu"><span id="b-'+(c.vid||c.id)+'">—</span><small>'+c.u+'</small></span>'+(c.v2?'<em class="v2" id="v2-'+c.id+'"></em>':'')+'</div>'+(c.z?'<div class="z" id="z-'+c.id+'"></div>':'')+'<div class="sb" id="s-'+c.id+'"></div>'+(c.gz?'<div class="gz" id="g-'+c.id+'"><i class="n"></i>'+(c.gz.tr||[]).map(()=>'<i class="t"></i>').join('')+'<b></b></div>':'')+'</div>').join('')+'</div></div>').join('');
-  for(const g of BG) for(const c of g.c) if(c.gz){ const z=c.gz, el=document.getElementById('g-'+c.id), pc=v=>clamp((v-z.min)/(z.max-z.min)*100,0,100); [...el.querySelectorAll('.t')].forEach((t,i)=>t.style.left=pc(z.tr[i])+'%'); }
+  for(const g of BG) for(const c of g.c) if(c.gz){ const z=c.gz, el=document.getElementById('g-'+c.id), pc=v=>Number.isFinite(v)?clamp((v-z.min)/(z.max-z.min)*100,0,100):0; [...el.querySelectorAll('.t')].forEach((t,i)=>t.style.left=pc(z.tr[i])+'%'); }
   fitBand();
 }
 /* libellé complet quand il tient, forme courte sinon (le libellé complet reste dans l'info-bulle et pour les lecteurs d'écran) */
@@ -76,9 +76,9 @@ function updateBand(s){
     T('b-'+(c.vid||c.id),c.v(s)); if(c.sb) T('s-'+c.id,c.sb(s)); if(c.v2) T('v2-'+c.id,c.v2(s)); if(c.z) H('z-'+c.id,c.z(s));
     const st=c.st?c.st(s):''; const cell=document.getElementById('rd-'+c.id); cell.classList.toggle('warn',st==='warn'); cell.classList.toggle('crit',st==='crit');
     const zt=c.zt?c.zt(s):'', tip=c.k+' · '+(c.sb?c.sb(s)+(zt?' · '+zt:'')+' — ':'')+'clic : carte « '+BAND_TIP[c.id]+' »'; if(cell.title!==tip) cell.title=tip;
-    if(c.gz){ const z=c.gz, el=document.getElementById('g-'+c.id), pc=v=>clamp((v-z.min)/(z.max-z.min)*100,0,100);
+    if(c.gz){ const z=c.gz, el=document.getElementById('g-'+c.id), pc=v=>Number.isFinite(v)?clamp((v-z.min)/(z.max-z.min)*100,0,100):0;
       const lo=typeof z.lo==='function'?z.lo(s):z.lo, hi=typeof z.hi==='function'?z.hi(s):z.hi, n=el.firstChild;
-      n.style.left=pc(lo)+'%'; n.style.width=Math.max(0,pc(hi)-pc(lo))+'%'; el.lastChild.style.left=pc(z.x(s))+'%'; }
+      n.style.left=pc(lo)+'%'; n.style.width=Math.max(0,pc(hi)-pc(lo))+'%'; const xv=z.x(s); el.lastChild.style.visibility=Number.isFinite(xv)?'':'hidden'; el.lastChild.style.left=pc(xv)+'%'; }
   }
 }
 /* mini-courbes sous les valeurs (derrière sur téléphone) et mini-diagramme ΔI (toutes les 0,5 s) : 5 min de temps simulé, plus long en accéléré */
@@ -90,15 +90,18 @@ function drawBand(){
   const W=100,Hh=30, X=t=>((t-t0)/win*W).toFixed(1);
   for(const g of BG) for(const c of g.c){
     if(c.sp){ const el=document.getElementById('sp-'+c.id); if(!el||!el.getClientRects().length) continue;
-      const k=c.sp.k, k2=c.sp.k2; let mn=Infinity,mx=-Infinity; for(const p of P){ for(const q of [k,k2]) if(q){ const v=p[q]; if(v<mn) mn=v; if(v>mx) mx=v; } }
-      if(!Number.isFinite(mn)) continue; if(mx-mn<c.sp.span){ const m=(mx+mn)/2; mn=m-c.sp.span/2; mx=m+c.sp.span/2; } const pd=(mx-mn)*.12; mn-=pd; mx+=pd;
-      const Y=v=>(Hh-(clamp((v-mn)/(mx-mn),0,1))*Hh).toFixed(1), ln=P.map(p=>X(p.t)+','+Y(p[k])).join(' ');
-      el.innerHTML='<svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="a" points="'+X(P[0].t)+','+Hh+' '+ln+' '+X(P[P.length-1].t)+','+Hh+'"/>'+(k2?'<polyline class="r" points="'+P.map(p=>X(p.t)+','+Y(p[k2])).join(' ')+'"/>':'')+'<polyline class="l" points="'+ln+'"/></svg>'; }
+      const k=c.sp.k, k2=c.sp.k2; let mn=Infinity,mx=-Infinity; for(const p of P){ for(const q of [k,k2]) if(q){ const v=p[q]; if(!Number.isFinite(v)) continue; if(v<mn) mn=v; if(v>mx) mx=v; } }
+      if(!Number.isFinite(mn)||!Number.isFinite(mx)) continue; if(mx-mn<c.sp.span){ const m=(mx+mn)/2; mn=m-c.sp.span/2; mx=m+c.sp.span/2; } const pd=(mx-mn)*.12; mn-=pd; mx+=pd;
+      const Y=v=>(Hh-(clamp((v-mn)/(mx-mn),0,1))*Hh).toFixed(1);
+      const fp=P.filter(p=>Number.isFinite(p.t)&&Number.isFinite(p[k])); if(!fp.length) continue;
+      const ln=fp.map(p=>X(p.t)+','+Y(p[k])).join(' ');
+      const fp2=k2?P.filter(p=>Number.isFinite(p.t)&&Number.isFinite(p[k2])):[];
+      el.innerHTML='<svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="a" points="'+X(fp[0].t)+','+Hh+' '+ln+' '+X(fp[fp.length-1].t)+','+Hh+'"/>'+(fp2.length?'<polyline class="r" points="'+fp2.map(p=>X(p.t)+','+Y(p[k2])).join(' ')+'"/>':'')+'<polyline class="l" points="'+ln+'"/></svg>'; }
     if(c.dg){ const el=document.getElementById('dg-'+c.id); if(!el||!el.getClientRects().length) continue;
       const Xd=d=>((clamp(d,-15,10)+15)/25*W).toFixed(1), Yp=p=>(Hh-clamp(p,0,110)/110*Hh).toFixed(1);
       const band=[[-5,0],[-6.65,110],[3.35,110],[5,0]].map(([d,p])=>Xd(d)+','+Yp(p)).join(' ');
-      const n=Math.min(H0.length,3600), tr=[]; for(let i=H0.length-n;i<H0.length;i+=30) tr.push(Xd(H0[i].di)+','+Yp(H0[i].pn));
-      const ok=Math.abs(s.DI+1.5*s.n)<=5;
-      el.innerHTML='<svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="ok" points="'+band+'"/><line class="ax" x1="'+Xd(0)+'" x2="'+Xd(0)+'" y1="0" y2="'+Hh+'"/><polyline class="tr" points="'+tr.join(' ')+'"/><path class="pt'+(ok?'':' out')+'" d="M'+Xd(s.DI)+' '+Yp(s.n*100)+'l0 .01"/></svg>'; }
+      const n=Math.min(H0.length,3600), tr=[]; for(let i=H0.length-n;i<H0.length;i+=30) if(Number.isFinite(H0[i].di)&&Number.isFinite(H0[i].pn)) tr.push(Xd(H0[i].di)+','+Yp(H0[i].pn));
+      const ok=Math.abs(s.DI+1.5*s.n)<=5, pt=Number.isFinite(s.DI)&&Number.isFinite(s.n)?'<path class="pt'+(ok?'':' out')+'" d="M'+Xd(s.DI)+' '+Yp(s.n*100)+'l0 .01"/>':'';
+      el.innerHTML='<svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="ok" points="'+band+'"/><line class="ax" x1="'+Xd(0)+'" x2="'+Xd(0)+'" y1="0" y2="'+Hh+'"/><polyline class="tr" points="'+tr.join(' ')+'"/>'+pt+'</svg>'; }
   }
 }
